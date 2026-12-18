@@ -523,6 +523,9 @@ def download_with_ytdlp(
 
 def run_core_self_tests() -> None:
     """运行纯本地核心单元测试（离线也可验证清单解析与命令构造；若已装 ffmpeg 则实测转封装）。"""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
     sample_media_m3u8 = """#EXTM3U
 #EXT-X-VERSION:3
 #EXT-X-TARGETDURATION:6

@@ -478,6 +478,8 @@ class VideoToolkitApp:
 
 def run_smoke_test() -> None:
     """运行无界面冒烟测试，验证核心模块与界面模块导入无误。"""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     run_core_self_tests()
     assert len(QUALITY_OPTIONS) == 4
     assert len(M3U8_MODES) == 3
