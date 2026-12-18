@@ -1,0 +1,103 @@
+name: Build & Release Video Toolkit (Windows .exe & macOS .app)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies & PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller yt-dlp imageio-ffmpeg certifi
+
+      - name: Run smoke test
+        run: python app_video_toolkit.py --smoke-test
+
+      - name: Build Windows .exe (with bundled FFmpeg)
+        run: >
+          pyinstaller --windowed --onefile --paths .
+          --collect-all imageio_ffmpeg
+          --collect-submodules yt_dlp
+          --collect-data certifi
+          --name Video-Toolkit
+          app_video_toolkit.py
+
+      - name: Upload Windows executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Video-Toolkit-Windows
+          path: dist/Video-Toolkit.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies & PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller yt-dlp imageio-ffmpeg certifi
+
+      - name: Run smoke test
+        run: python app_video_toolkit.py --smoke-test
+
+      - name: Build macOS .app (with bundled FFmpeg)
+        run: >
+          pyinstaller --windowed --paths .
+          --collect-all imageio_ffmpeg
+          --collect-submodules yt_dlp
+          --collect-data certifi
+          --name Video-Toolkit
+          app_video_toolkit.py
+
+      - name: Zip macOS .app
+        run: ditto -c -k --sequesterRsrc --keepParent dist/Video-Toolkit.app dist/Video-Toolkit-macOS.zip
+
+      - name: Upload macOS app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Video-Toolkit-macOS
+          path: dist/Video-Toolkit-macOS.zip
+
+  publish-release:
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Video-Toolkit-Windows
+          path: release_assets
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Video-Toolkit-macOS
+          path: release_assets
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release_assets/Video-Toolkit.exe
+            release_assets/Video-Toolkit-macOS.zip
